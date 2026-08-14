@@ -1,6 +1,6 @@
 """Telegram message relay bot.
 
-The bot forwards incoming text messages to the configured recipient IDs.
+Incoming messages are forwarded as-is to the configured recipient IDs.
 The Telegram token is intentionally read from the environment so it is not
 stored in source control.
 """
@@ -12,9 +12,9 @@ import telebot
 
 
 RECIPIENT_IDS = (
-    1246182816,  # ID مالج
     6401579337,  # صديقة 1
-    1435750065,  # صديقة 2
+    1234567890,  # صديقة 2
+    9876543210,  # صديقة 3
 )
 
 
@@ -33,19 +33,32 @@ def build_bot() -> telebot.TeleBot:
 bot = build_bot()
 
 
-@bot.message_handler(content_types=["text"])
+@bot.message_handler(
+    content_types=[
+        "text",
+        "audio",
+        "document",
+        "photo",
+        "video",
+        "voice",
+        "sticker",
+        "location",
+        "contact",
+        "animation",
+        "video_note",
+        "poll",
+        "dice",
+    ]
+)
 def handle_message(message: telebot.types.Message) -> None:
-    """Forward each incoming text message to all configured recipients."""
-    sender = message.from_user
-    sender_name = (
-        sender.first_name if sender and sender.first_name else "مستخدم غير معروف"
-    )
-    text = message.text or ""
-    notification = f"رسالة جديدة من {sender_name}:\n\n{text}"
-
+    """Forward each incoming message without changing its original content."""
     for recipient_id in RECIPIENT_IDS:
         try:
-            bot.send_message(recipient_id, notification)
+            bot.forward_message(
+                recipient_id,
+                message.chat.id,
+                message.message_id,
+            )
         except Exception:
             logging.exception("Could not forward a message to recipient %s", recipient_id)
 
