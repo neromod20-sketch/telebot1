@@ -1,6 +1,6 @@
-"""Telegram message relay bot.
+"""Telegram anonymous message relay bot.
 
-Incoming messages are forwarded as-is to the configured recipient IDs.
+Incoming text messages are sent anonymously to the configured recipient IDs.
 The Telegram token is intentionally read from the environment so it is not
 stored in source control.
 """
@@ -13,7 +13,7 @@ import telebot
 
 RECIPIENT_IDS = (
     6401579337,  # صديقة 1
-    1234567890,  # صديقة 2
+    1246182816,  # صديقة 2
     1435750065,  # صديقة 3
 )
 
@@ -33,34 +33,16 @@ def build_bot() -> telebot.TeleBot:
 bot = build_bot()
 
 
-@bot.message_handler(
-    content_types=[
-        "text",
-        "audio",
-        "document",
-        "photo",
-        "video",
-        "voice",
-        "sticker",
-        "location",
-        "contact",
-        "animation",
-        "video_note",
-        "poll",
-        "dice",
-    ]
-)
+@bot.message_handler(content_types=["text"])
 def handle_message(message: telebot.types.Message) -> None:
-    """Forward each incoming message without changing its original content."""
+    """Send each incoming text message without identifying the sender."""
+    anonymous_text = f"📩 رسالة مجهولة:\n\n{message.text or ''}"
+
     for recipient_id in RECIPIENT_IDS:
         try:
-            bot.forward_message(
-                recipient_id,
-                message.chat.id,
-                message.message_id,
-            )
+            bot.send_message(recipient_id, anonymous_text)
         except Exception:
-            logging.exception("Could not forward a message to recipient %s", recipient_id)
+            logging.exception("Could not send a message to recipient %s", recipient_id)
 
 
 if __name__ == "__main__":
