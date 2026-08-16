@@ -1,4 +1,4 @@
-"""Telegram anonymous message relay bot."""
+"""Telegram anonymous message relay bot with anonymous replies."""
 
 import logging
 import os
@@ -7,10 +7,15 @@ import telebot
 
 
 RECIPIENT_IDS = (
-    6401579337,  # صديقة 1
-    1246182816,  # صديقة 2
-    1435750065,  # صديقة 3
+    1435750065,  # صديقة 1
+    6401579337,  # صديقة 2
+    1246182816,  # صديقة 3
 )
+
+# Maps each recipient's copy of a message to its original sender.
+# Message IDs are only unique within a chat, so the recipient chat ID is
+# part of the key as well.
+reply_targets: dict[tuple[int, int], int] = {}
 
 
 def build_bot() -> telebot.TeleBot:
@@ -30,12 +35,36 @@ bot = build_bot()
 
 @bot.message_handler(content_types=["text"])
 def handle_message(message: telebot.types.Message) -> None:
-    """Send each incoming text message without identifying the sender."""
+    """Handle anonymous messages and anonymous replies."""
+    sender_id = message.from_user.id
+
+    if sender_id in RECIPIENT_IDS and message.reply_to_message:
+        reply_key = (message.chat.id, message.reply_to_message.message_id)
+        target_user_id = reply_targets.get(reply_key)
+
+        if target_user_id is not None:
+            try:
+                bot.send_message(
+                    target_user_id,
+                    f"📩 رد مجهول:\n\n{message.text or ''}",
+                )
+                bot.send_message(
+                    message.chat.id,
+                    "✅ تم إرسال ردك بشكل مجهول.",
+                )
+            except Exception:
+                logging.exception(
+                    "Could not send anonymous reply from recipient %s",
+                    sender_id,
+                )
+            return
+
     anonymous_text = f"📩 رسالة مجهولة:\n\n{message.text or ''}"
 
     for recipient_id in RECIPIENT_IDS:
         try:
-            bot.send_message(recipient_id, anonymous_text)
+            sent_message = bot.send_message(recipient_id, anonymous_text)
+            reply_targets[(sent_message.chat.id, sent_message.message_id)] = sender_id
         except Exception:
             logging.exception("Could not send a message to recipient %s", recipient_id)
 
