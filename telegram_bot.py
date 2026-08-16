@@ -2,6 +2,7 @@
 
 import logging
 import os
+import time
 
 import telebot
 
@@ -76,10 +77,28 @@ def run() -> None:
         format="%(asctime)s %(levelname)s %(message)s",
     )
     logging.info("Telegram relay bot is starting")
-    bot.infinity_polling(
-        allowed_updates=["message"],
-        skip_pending=True,
-    )
+
+    # Keep the process alive and retry after temporary Telegram/network
+    # failures. This is complementary to Replit's VM deployment, which keeps
+    # the process running when the development workspace is closed.
+    while True:
+        try:
+            bot.infinity_polling(
+                timeout=30,
+                long_polling_timeout=30,
+                allowed_updates=["message"],
+                skip_pending=True,
+            )
+            logging.warning("Telegram polling stopped; reconnecting shortly")
+        except KeyboardInterrupt:
+            logging.info("Telegram relay bot stopped")
+            return
+        except Exception:
+            logging.exception(
+                "Telegram polling connection lost; retrying in 5 seconds"
+            )
+
+        time.sleep(5)
 
 
 if __name__ == "__main__":
